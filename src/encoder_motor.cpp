@@ -10,7 +10,6 @@
 #include <utility>
 
 #include "driver/gpio.h"
-#include "driver/ledc.h"
 
 namespace em {
 
@@ -46,9 +45,9 @@ EncoderMotor::EncoderMotor(const uint8_t positive_pin,
 #endif
 
 EncoderMotor::EncoderMotor(const uint8_t positive_pin,
-                           const uint8_t positive_pin_ledc_channel,
+                           const uint8_t positive_pin_mcpwm_unit,
                            const uint8_t negative_pin,
-                           const uint8_t negative_pin_ledc_channel,
+                           const uint8_t negative_pin_mcpwm_timer,
                            const uint8_t a_pin,
                            const uint8_t b_pin,
                            const uint32_t ppr,
@@ -56,7 +55,7 @@ EncoderMotor::EncoderMotor(const uint8_t positive_pin,
                            const PhaseRelation phase_relation)
     : pin_a_(a_pin),
       pin_b_(b_pin),
-      motor_driver_(positive_pin, positive_pin_ledc_channel, negative_pin, negative_pin_ledc_channel),
+      motor_driver_(positive_pin, positive_pin_mcpwm_unit, negative_pin, negative_pin_mcpwm_timer),
       total_ppr_(ppr * reduction_ration),
       b_level_at_a_falling_edge_(phase_relation == PhaseRelation::kAPhaseLeads ? HIGH : LOW),
       pulse_count_(0) {
@@ -77,7 +76,39 @@ void EncoderMotor::Init() {
   pinMode(pin_a_, INPUT_PULLUP);
   pinMode(pin_b_, INPUT_PULLUP);
 
+#if EM_ENCODER_USE_PCNT
+  pcnt_unit_config_t unit_config = {};
+  unit_config.high_limit = 32767;
+  unit_config.low_limit = -32768;
+  unit_config.flags.accum_count = 1;
+  pcnt_new_unit(&unit_config, &pcnt_unit_);
+
+  pcnt_chan_config_t chan_config = {};
+  chan_config.edge_gpio_num = pin_a_;
+  chan_config.level_gpio_num = pin_b_;
+  pcnt_new_channel(pcnt_unit_, &chan_config, &pcnt_chan_);
+
+  pcnt_channel_set_edge_action(pcnt_chan_, PCNT_CHANNEL_EDGE_ACTION_HOLD, PCNT_CHANNEL_EDGE_ACTION_INCREASE);
+  if (b_level_at_a_falling_edge_ == HIGH) {
+    pcnt_channel_set_level_action(pcnt_chan_, PCNT_CHANNEL_LEVEL_ACTION_KEEP, PCNT_CHANNEL_LEVEL_ACTION_INVERSE);
+  } else {
+    pcnt_channel_set_level_action(pcnt_chan_, PCNT_CHANNEL_LEVEL_ACTION_INVERSE, PCNT_CHANNEL_LEVEL_ACTION_KEEP);
+  }
+
+  pcnt_glitch_filter_config_t filter_config = {};
+  filter_config.max_glitch_ns = 1000;
+  pcnt_unit_set_glitch_filter(pcnt_unit_, &filter_config);
+
+  pcnt_unit_enable(pcnt_unit_);
+  pcnt_unit_start(pcnt_unit_);
+  pcnt_unit_clear_count(pcnt_unit_);
+  last_pcnt_count_ = 0;
+  pulse_count_ = 0;
+
+#else
   attachInterruptArg(pin_a_, EncoderMotor::OnPinAFalling, this, FALLING);
+
+#endif
   update_rpm_thread_ = new std::thread(&EncoderMotor::UpdateRpm, this);
 }
 
@@ -111,6 +142,18 @@ EncoderMotor::~EncoderMotor() {
   std::unique_lock<std::mutex> lock(mutex_);
   DeleteThread(driving_thread_);
   DeleteThread(update_rpm_thread_);
+#if EM_ENCODER_USE_PCNT
+  if (pcnt_unit_ != nullptr) {
+    pcnt_unit_stop(pcnt_unit_);
+    pcnt_unit_disable(pcnt_unit_);
+    if (pcnt_chan_ != nullptr) {
+      pcnt_del_channel(pcnt_chan_);
+      pcnt_chan_ = nullptr;
+    }
+    pcnt_del_unit(pcnt_unit_);
+    pcnt_unit_ = nullptr;
+  }
+#endif
 }
 
 void EncoderMotor::RunPwmDuty(const int16_t duty) {
@@ -150,10 +193,19 @@ void EncoderMotor::Stop() {
 }
 
 int64_t EncoderMotor::EncoderPulseCount() const {
+#if EM_ENCODER_USE_PCNT
+  RefreshPcntCount();
+#endif
   return pulse_count_;
 }
 
 void EncoderMotor::ResetPulseCount() {
+#if EM_ENCODER_USE_PCNT
+  if (pcnt_unit_ != nullptr) {
+    pcnt_unit_clear_count(pcnt_unit_);
+    last_pcnt_count_ = 0;
+  }
+#endif
   pulse_count_ = 0;
 }
 
@@ -184,6 +236,16 @@ void EncoderMotor::OnPinAFalling() {
   }
 }
 
+#if EM_ENCODER_USE_PCNT
+void EncoderMotor::RefreshPcntCount() const {
+  if (pcnt_unit_ == nullptr) return;
+  int raw = 0;
+  if (pcnt_unit_get_count(pcnt_unit_, &raw) != ESP_OK) return;
+  pulse_count_ += static_cast<int32_t>(raw - last_pcnt_count_);
+  last_pcnt_count_ = raw;
+}
+#endif
+
 void EncoderMotor::UpdateRpm() {
   std::unique_lock<std::mutex> lock(mutex_);
   last_update_speed_time_ = std::chrono::system_clock::now();
@@ -191,6 +253,9 @@ void EncoderMotor::UpdateRpm() {
       lock, last_update_speed_time_ + std::chrono::milliseconds(50), [this]() { return update_rpm_thread_ == nullptr; })) {
     const auto now = std::chrono::system_clock::now();
     const double duration = std::chrono::duration_cast<std::chrono::milliseconds>(now - last_update_speed_time_).count();
+#if EM_ENCODER_USE_PCNT
+    RefreshPcntCount();
+#endif
     const double pulse_count = pulse_count_;
     speed_rpm_ = (pulse_count - previous_pulse_count_) * 60000.0 / duration / total_ppr_;
     previous_pulse_count_ = pulse_count;
