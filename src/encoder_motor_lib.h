@@ -19,7 +19,7 @@ namespace esp_encoder_motor_lib {
  * @~English
  * @brief Major version number.
  */
-constexpr uint8_t kVersionMajor = 1;
+constexpr uint8_t kVersionMajor = 2;
 
 /**
  * @~Chinese
@@ -29,7 +29,7 @@ constexpr uint8_t kVersionMajor = 1;
  * @~English
  * @brief Minor version number.
  */
-constexpr uint8_t kVersionMinor = 2;
+constexpr uint8_t kVersionMinor = 0;
 
 /**
  * @~Chinese

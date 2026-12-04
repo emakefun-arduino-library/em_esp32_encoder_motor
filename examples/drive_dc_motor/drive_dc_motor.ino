@@ -17,6 +17,7 @@
 #include "motor.h"
 
 #if defined(ARDUINO_ESP32S3_DEV)
+
 constexpr gpio_num_t kMotor0PinPos = GPIO_NUM_42;
 constexpr gpio_num_t kMotor0PinNeg = GPIO_NUM_41;
 
@@ -26,10 +27,11 @@ constexpr gpio_num_t kMotor1PinNeg = GPIO_NUM_2;
 constexpr gpio_num_t kMotor2PinPos = GPIO_NUM_45;
 constexpr gpio_num_t kMotor2PinNeg = GPIO_NUM_48;
 
-constexpr gpio_num_t kMotor3PinPos = GPIO_NUM_35;
-constexpr gpio_num_t kMotor3PinNeg = GPIO_NUM_36;
+constexpr gpio_num_t kMotor3PinPos = GPIO_NUM_18;
+constexpr gpio_num_t kMotor3PinNeg = GPIO_NUM_21;
 
 #elif defined(ARDUINO_ESP32_DEV)
+
 constexpr gpio_num_t kMotor0PinPos = GPIO_NUM_27;
 constexpr gpio_num_t kMotor0PinNeg = GPIO_NUM_13;
 
@@ -48,6 +50,7 @@ constexpr gpio_num_t kMotor3PinNeg = GPIO_NUM_14;
 
 namespace {
 #if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
+
 em::Motor g_motor_0(  // M0
     kMotor0PinPos,    // The pin number of the motor's positive pole.
     kMotor0PinNeg     // The pin number of the motor's negative pole.
@@ -72,32 +75,34 @@ em::Motor g_motor_3(  // M3
 
 em::Motor g_motor_0(  // M0
     kMotor0PinPos,    // The pin number of the motor's positive pole.
-    0,                // The positive pole of the motor is attached to LED Control (LEDC) Channel 0.
+    0,                // The MCPWM unit 0 used by the motor.
     kMotor0PinNeg,    // The pin number of the motor's negative pole.
-    1                 // The negative pole of the motor is attached to LED Control (LEDC) Channel 1.
+    0                 // MCPWM timer 0 -> PWM0A/PWM0B of unit 0.
 );
 
 em::Motor g_motor_1(  // M1
     kMotor1PinPos,    // The pin number of the motor's positive pole.
-    2,                // The positive pole of the motor is attached to LED Control (LEDC) Channel 2.
+    0,                // The MCPWM unit 0 used by the motor.
     kMotor1PinNeg,    // The pin number of the motor's negative pole.
-    3                 // The negative pole of the motor is attached to LED Control (LEDC) Channel 3.
+    1                 // MCPWM timer 1 -> PWM1A/PWM1B of unit 0.
 );
 
 em::Motor g_motor_2(  // M2
     kMotor2PinPos,    // The pin number of the motor's positive pole.
-    4,                // The positive pole of the motor is attached to LED Control (LEDC) Channel 4.
+    1,                // The MCPWM unit 1 used by the motor.
     kMotor2PinNeg,    // The pin number of the motor's negative pole.
-    5                 // The negative pole of the motor is attached to LED Control (LEDC) Channel 5.
+    0                 // MCPWM timer 0 -> PWM0A/PWM0B of unit 1.
 );
 
 em::Motor g_motor_3(  // M3
     kMotor3PinPos,    // The pin number of the motor's positive pole.
-    6,                // The positive pole of the motor is attached to LED Control (LEDC) Channel 6.
+    1,                // The MCPWM unit 1 used by the motor.
     kMotor3PinNeg,    // The pin number of the motor's negative pole.
-    7                 // The negative pole of the motor is attached to LED Control (LEDC) Channel 7.
+    1                 // MCPWM timer 1 -> PWM1A/PWM1B of unit 1.
 );
+
 #endif
+
 }  // namespace
 
 void setup() {

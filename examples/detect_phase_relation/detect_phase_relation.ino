@@ -32,20 +32,25 @@ constexpr uint32_t kPPR = 12;              // Pulses per revolution.
 constexpr uint32_t kReductionRation = 90;  // Reduction ratio.
 
 #if defined(ARDUINO_ESP32S3_DEV)
+
 constexpr gpio_num_t kMotorPinPos = GPIO_NUM_42;
 constexpr gpio_num_t kMotorPinNeg = GPIO_NUM_41;
 constexpr gpio_num_t kEncoderPinA = GPIO_NUM_38;
-constexpr gpio_num_t kEncoderPinB = GPIO_NUM_37;
+constexpr gpio_num_t kEncoderPinB = GPIO_NUM_12;
+
 #elif defined(ARDUINO_ESP32_DEV)
+
 constexpr gpio_num_t kMotorPinPos = GPIO_NUM_27;
 constexpr gpio_num_t kMotorPinNeg = GPIO_NUM_13;
 constexpr gpio_num_t kEncoderPinA = GPIO_NUM_18;
 constexpr gpio_num_t kEncoderPinB = GPIO_NUM_19;
+
 #else
 #error "Only ESP32 and ESP32S3 are supported"
 #endif
 
 #if ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0)
+
 em::EncoderMotor g_encoder_motor_0(  // E0
     kMotorPinPos,                    // The pin number of the motor's positive pole.
     kMotorPinNeg,                    // The pin number of the motor's negative pole.
@@ -59,13 +64,13 @@ em::EncoderMotor g_encoder_motor_0(  // E0
 
 #else  // The ESP32 Arduino Core Version is less than 3.0.0
 
-constexpr uint8_t kMotorAChannel = 0;
-constexpr uint8_t kMotorBChannel = 1;
+constexpr uint8_t kMotorUnit = 0;
+constexpr uint8_t kMotorTimer = 0;
 em::EncoderMotor g_encoder_motor_0(  // E0
     kMotorPinPos,                    // The pin number of the motor's positive pole.
-    kMotorAChannel,                  // The positive pole of the motor is attached to LED Control (LEDC) Channel 0.
+    kMotorUnit,                  // The MCPWM unit used by the motor, 0 or 1.
     kMotorPinNeg,                    // The pin number of the motor's negative pole.
-    kMotorBChannel,                  // The negative pole of the motor is attached to LED Control (LEDC) Channel 1.
+    kMotorTimer,                  // The MCPWM timer used by the motor, 0, 1 or 2.
     kEncoderPinA,                    // The pin number of the encoder's A phase.
     kEncoderPinB,                    // The pin number of the encoder's B phase.
     kPPR,                            // Pulses per revolution.
@@ -73,7 +78,9 @@ em::EncoderMotor g_encoder_motor_0(  // E0
     em::EncoderMotor::kAPhaseLeads   // Phase relationship (A phase leads or B phase leads, referring to the situation when
                                      // the motor is rotating forward)
 );
+
 #endif
+
 }  // namespace
 
 void setup() {
